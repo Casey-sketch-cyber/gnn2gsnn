@@ -1,7 +1,7 @@
 # GNN→SNN 转换方向文献树
 
 - 版本：v2（Claude，2026-11-21）。取代 v1（`literature-tree-v1.md`，只读，保留作对照）。
-- 依据：
+- 依据（2026-12-07 按 Gemini 在 PR #6 的交叉核查意见修订一轮）：
   - Gemini 的文献收集与核查，即 `literature/` 下五条脉络、`questions.md`（Q1–Q11）与 `audit-of-claude-v1.md`。这部分大多读过全文，核对深度在各条目里逐篇标明。
   - Claude 本次抽查原文：
     - One-Spike SNN 的 GCN 转换结论；
@@ -25,11 +25,11 @@
 
 | v1 的说法 | v2 的说法 | 依据 |
 | --- | --- | --- |
-| 检索中没有图网络免训练转换 | 有一篇：One-Spike SNN 免训练转换了文本图上的 2 层 GCN，平均掉 0.90%；PMSM 转换了 3 层 GCN，但要重训量化源网络 | 事实。One-Spike：IEEE TETC 2025，13(1):162–172，Table V；PMSM：arXiv 2508.14520，Table IV、V |
+| 检索中没有图网络免训练转换 | 有一篇：One-Spike SNN 免训练转换了文本图上的 2 层 GCN，平均掉 0.90%；PMSM 转换了 3 层 GCN，但要重训量化源网络 | 事实。One-Spike：IEEE TETC 2025，13(1):162–172，Table V；PMSM：arXiv 2508.14520v2（v1 不含触觉图实验），Table IV、V |
 | 图网络没进入转换主线 | 视觉图（ViG、DGCNN）确实没进入；文本图、触觉图、点云都有零星转换 | 事实。Q1–Q3 |
 | Spiking PointCNN 是点云转换先例 | 它是替代梯度从头训练；真正的点云转换先例是 Lan 等（ICCV 2023），而且要先把 MaxPool 换成 AvgPool 重训源网络 | 事实。Q4；Lan 等第 4.1 节 |
-| max 聚合已有多种解法，不再算空白 | 现有解法要么假设输入非负、率编码、时间步长，要么靠“把 MaxPool 挪到神经元之前”的层序交换；ViG 的有符号差值之后没有 ReLU，这些都不能直接套。空白至少是“中” | 事实。Q10；Bu 等（CVPR 2025）Theorem 2 |
-| 图上多跳扩散未解 | 精确增量已大量研究（AEGNN、DAGr、InkStream、RIPPLE++、NeutronRT）；图上近似的只有线性传播里的残差阈值（InstantGNN）和按预算重算（Reforge）。缺的是多层非线性消息传递里的逐层阈值 + 截断缓冲 | 事实。`04-event-driven-inference.md` 第一节 |
+| max 聚合已有多种解法，不再算空白 | 现有解法要么假设输入非负、率编码、时间步长，要么靠“把 MaxPool 挪到神经元之前”的层序交换；ViG 的有符号差值之后没有 ReLU，这些都不能直接套。空白至少是“中” | 事实加判断。Q10；Bu 等（CVPR 2025）Theorem 2 |
+| 图上多跳扩散未解 | 精确增量已大量研究（AEGNN、DAGr、InkStream、RIPPLE++、NeutronRT）；图上近似的只有线性传播里的残差阈值（InstantGNN）和按预算重算（Reforge）。缺的是多层非线性消息传递里的逐层阈值 + 截断缓冲 | 事实加判断（“缺的”指有限检索范围内未见）。`04-event-driven-inference.md` 第一节 |
 | 门控、注意力聚合属于“已有解法，换题” | Transformer 转换仍靠浮点补偿或很长时间步；可变邻域上的 Softmax、边上的 sigmoid 门没有现成事件化方案。改成第三种情况 | 事实加判断。审查第一节 M2 行 |
 | 视觉图只有骨架识别有人做，且都直接训练 | 点云（Spiking PointNet、Spiking Point Transformer、NI-SGCN、AMP2 等）和超像素图（SpikingGCN）也有人做，都是直接训练 | 事实。`02-spiking-gnn.md` |
 | 非脉冲对照用同比特均匀量化 | 朴素低比特量化在图上会崩（Reddit 上 GCN 的朴素 INT4 只有 3.79%），要加 TopGQ 这类强免训练量化。但 TopGQ 只针对固定图，动态图上的强量化基线还要另找 | 事实（TopGQ，DAC 2026，Table 6）加未知 |
@@ -42,11 +42,11 @@
 | 里程碑 | 内容 | 现状（事实） | 判断 |
 | --- | --- | --- | --- |
 | M0 固定图 · 线性聚合 | 固定邻接上的 GCN 类模型 | 有免训练先例（One-Spike SNN，文本图）和重训先例（PMSM，触觉图）。本项目自己的 GatedGCN 结果在仓库里没有可复查的数据；GatedGCN 的边门控是 sigmoid，严格说不是线性聚合 | 已有先例，只作组件 |
-| M1 动态拓扑与有符号 max | ViG、DGCNN 这类逐层按特征选邻居、对差值取最大的模型 | 没有转换工作：ViG 的 552 篇被引里没有，DGCNN 也没找到。点云转换都把 max 改掉再重训（Lan 等、Adaptive Calibration）；唯一脉冲化 EdgeConv 的 NI-SGCN 也把 max 换成了 mean，而且是直接训练 | 最确定的空白 |
-| M2 非线性聚合事件化 | 门控、可变邻域注意力 | Transformer 转换靠浮点补偿（SpikeZIP-TF、ECMT、DCGS），或要很长时间步（STA 要 T=64～256）；图上没有方案 | 中等空白，可放在 M1 之后 |
-| M3 流式视觉图 | 骨架序列、事件相机、点云流 | 精确增量很成熟；视频 CNN 和 ViT 上有逐层阈值 + 截断缓冲（DeltaCNN、EvNets、Eventful Transformers）；图上没有这种做法 | 空白收窄后仍成立 |
-| M4 公平能耗评估 | 与同等精度的量化网络成对比较 | Yan 等（IEEE TCAD 2026）只在 CNN、ViT、GPT-2 上做过；图上未见。多篇硬件研究表明，静态输入下脉冲网络很难赢 INT8 | 空白；结论很可能是“静态图不省电”，这本身就是可发表的结论 |
-| M5 硬件实测 | 事件图芯片、支持分级脉冲的类脑芯片 | ETHEREAL、EvGNN 等跑的是需量化感知训练的 4/8 位量化图网络；Loihi 2、SENECA、SpiNNaker 2 支持分级脉冲 | 较远，可作论文里的部署讨论 |
+| M1 动态拓扑与有符号 max | ViG、DGCNN 这类逐层按特征选邻居、对差值取最大的模型 | 检索范围内未见转换工作：ViG 的 552 篇被引里没有，DGCNN 也没找到。点云转换都把 max 改掉再重训（Lan 等、Adaptive Calibration）；唯一脉冲化 EdgeConv 的 NI-SGCN 也把 max 换成了 mean，而且是直接训练 | 最确定的空白 |
+| M2 非线性聚合事件化 | 门控、可变邻域注意力 | Transformer 转换靠浮点补偿（SpikeZIP-TF、ECMT、DCGS），或要很长时间步（STA 要 T=64～256）；图上检索范围内未见方案 | 中等空白，可放在 M1 之后 |
+| M3 流式视觉图 | 骨架序列、事件相机、点云流 | 精确增量很成熟；视频 CNN 和 ViT 上有逐层阈值 + 截断缓冲（DeltaCNN、EvNets、Eventful Transformers）；图上检索范围内未见这种做法 | 空白收窄后仍成立 |
+| M4 公平能耗评估 | 与同等精度的量化网络成对比较 | Yan 等（IEEE TCAD 2026）只在 VGG、ResNet、RepVGG、BERT（GLUE）和 Spiking Llama-2 上做过；图上未见。多篇硬件研究表明，静态输入下脉冲网络很难赢 INT8 | 空白；结论很可能是“静态图不省电”，这本身就是可发表的结论 |
+| M5 硬件实测 | 事件图芯片、支持分级脉冲的类脑芯片 | ETHEREAL 跑需量化感知训练的 4/8 位量化图网络，EvGNN 用免重训的 INT8 训练后量化，两者都不是脉冲网络；Loihi 2、SENECA、SpiNNaker 2 支持分级脉冲 | 较远，可作论文里的部署讨论 |
 
 ## 时间线一：ANN→SNN 转换
 
@@ -73,7 +73,7 @@
 
 ## 时间线二：脉冲图神经网络
 
-这条线绝大多数是从头设计并训练脉冲图网络。转换只有三次零星尝试，每次都停在同一个门槛前：固定图，或者把 max 改掉。细节见 `02-spiking-gnn.md`。
+这条线绝大多数是从头设计并训练脉冲图网络。图与点云上的转换先例只有四篇：One-Spike SNN、PMSM、Lan 等、Adaptive Calibration（后两篇在时间线一）。另有 P2SResLNet 报告的 KPConv-SNN 朴素转换对照。每次都停在同一个门槛前：固定图，或者把 max 改掉。细节见 `02-spiking-gnn.md`。
 
 | 年份 | 工作 | 做了什么 | 与本方向的关系 |
 | --- | --- | --- | --- |
@@ -81,8 +81,10 @@
 | 2025 | PMSM（arXiv 2508.14520） | 3 层触觉图 GCN 在 T=1 无损转换 | 要用极性量化激活重训源网络 |
 | 2025 | NI-SGCN（AAAI 2025） | 唯一脉冲化 EdgeConv 的工作（点云去噪） | 直接训练，且消融显示二值脉冲下 max 聚合丢细节，被迫改成 mean |
 | 2025 | SGNNBench（NeurIPS 2025 D&B） | 9 种直接训练的脉冲图网络、18 个数据集统一评测 | 评测对象都是直接训练的 |
-| 2025 | Signal-SGN（ACM MM 2025）、MK-SGN（Neurocomputing 2026） | 骨架动作识别 | 直接训练；MK-SGN 用 CTR-GCN 做蒸馏教师 |
+| 2026 | MK-SGN（Neurocomputing 2026；arXiv 2024） | 骨架动作识别 | 直接训练，用 CTR-GCN 做蒸馏教师 |
+| 2025 | Signal-SGN（ACM MM 2025） | 骨架动作识别 | 直接训练 |
 | 2025 | [Spiking Point Transformer（AAAI 2025）](https://arxiv.org/abs/2502.15811)、E-3DSNN、Spiking Point Mamba | 点云直接训练 | 同上 |
+| 2024 | P2SResLNet（AAAI 2024） | 点云直接训练 | 文中的 KPConv-SNN 朴素转换对照在 T=40 时 ScanObjectNN 只有 43.9%：几何卷积直接转换会失效的旁证 |
 | 2024 | [Spiking PointCNN（Electronics 2024）](https://mdpi.com/2079-9292/13/18/3626) | 点云 | 标题叫“converted”，实为替代梯度从头训练；邻居按三维坐标固定（Q4） |
 | 2024 | [SpikeGCL（ICLR 2024）](https://github.com/EdisonLeeeee/SpikeGCL)、[Dy-SIGN（AAAI 2024）](https://mlanthology.org/aaai/2024/yin2024aaai-dynamic)、[MSG（NeurIPS 2024）](https://arxiv.org/abs/2410.17941) | 节点表示、动态图 | 非视觉，直接训练 |
 | 2023 | [Spiking PointNet（NeurIPS 2023）](https://arxiv.org/abs/2310.06232)、[SpikeNet（AAAI 2023）](https://arxiv.org/abs/2208.10364) | 点云、时序图 | 直接训练 |
@@ -90,18 +92,19 @@
 
 ## 时间线三：视觉图骨干（转换对象）
 
-这条线提供可以拿来转换的教师。按“怎么建图”分三类，正好对应要隔离的难点。细节与许可证见 `03-vision-graph-backbones.md` 的总览表。
+这条线提供可以拿来转换的教师。下表按“怎么建图、怎么聚合”分组，正好对应要隔离的难点。细节与许可证见 `03-vision-graph-backbones.md` 的总览表。
 
 | 类别 | 代表 | 建图 | 聚合 | 许可证与权重（事实） |
 | --- | --- | --- | --- | --- |
-| 每层按特征重算 | [ViG / Pyramid ViG（NeurIPS 2022）](https://arxiv.org/abs/2206.00272) | 归一化特征上的扩张 kNN，k 从 9 增到 18（Q6） | 邻居减自身后逐通道取 max，再接 GELU | Apache-2.0，有权重 |
+| 每层按特征重算 | [ViG / Pyramid ViG（NeurIPS 2022）](https://arxiv.org/abs/2206.00272) | 归一化特征上的扩张 kNN；各向同性 ViG 的 k 从 9 增到 18，Pyramid ViG 恒为 9，并加二维相对位置偏置（Q6） | 邻居减自身后逐通道取 max，再接 GELU | Apache-2.0，有权重 |
 | 每层按特征重算 | DGCNN（ACM TOG 2019） | 特征 kNN，k=20 | EdgeConv 取 max | AnTao97 复现仓库为 MIT，附权重 |
 | 半动态 | [GreedyViG（CVPR 2024）](https://arxiv.org/abs/2405.06849) | 轴向候选上按距离筛选 | max | 仅限非商业研究 |
 | 固定图、有 max | MobileViG（CVPRW 2023） | 固定轴向平移图，只在最后一个阶段用 | 自身减邻居后与 0 取大 | Apache-2.0 |
 | 固定图、无 max | MobileViGv2（CVPRW 2024）、ST-GCN（AAAI 2018） | 固定五点十字图（第 2～4 阶段）；固定骨架图 | 相对差拼接后线性映射；按分区加权求和 | Apache-2.0；BSD-2-Clause |
-| 动态骨架图 | [CTR-GCN（ICCV 2021）](https://arxiv.org/abs/2107.12213)、HD-GCN | 按样本推断的拓扑 | 加权求和、门控 | CTR-GCN 为 CC BY-NC 4.0 |
+| 动态骨架图 | [CTR-GCN（ICCV 2021）](https://arxiv.org/abs/2107.12213) | 按样本用 Tanh 精炼的逐通道拓扑 | 加权求和；多尺度时间卷积里有 3×1 MaxPool | CC BY-NC 4.0 |
+| 动态骨架图 | HD-GCN（ICCV 2023） | 层次树固定分支 + 每层按特征重算的欧氏 kNN（S-EdgeConv） | EdgeConv、Sigmoid 层次门控、MaxPool | MIT，有权重 |
 | 固定几何邻域 | PointNet++、PointNeXt | 三维坐标球查询 | 邻域 MaxPool | MIT |
-| 事件相机 | [AEGNN（CVPR 2022）](https://arxiv.org/abs/2203.17149)、[DAGr（Nature 2024）](https://doi.org/10.1038/s41586-024-07409-w) | 时空邻域 | max 池化 | DAGr 为 GPL-3.0 |
+| 事件相机 | [AEGNN（CVPR 2022）](https://arxiv.org/abs/2203.17149)、[DAGr（Nature 2024）](https://doi.org/10.1038/s41586-024-07409-w) | 时空邻域 | SplineConv 求和；max 池化只在体素下采样层 | AEGNN 为 MIT（无公开权重）；DAGr 为 GPL-3.0 |
 
 **判断**：这张表让难点可以成对隔离：
 
@@ -118,11 +121,11 @@
 | 支线 | 工作 | 做法 | 是否近似 |
 | --- | --- | --- | --- |
 | 思想源头 | [Sigma-Delta（ICLR 2017）](https://arxiv.org/abs/1611.02024)、Delta 网络（ICML 2017） | 层间只传变化量，可套在预训练网络上 | Delta 网络用阈值 |
-| 视频 CNN / ViT | CBinfer、Skip-Conv、[DeltaCNN（CVPR 2022）](https://arxiv.org/abs/2203.03996)、EvNets（ECCV 2022）、Eventful Transformers（ICCV 2023） | 逐层阈值 + 截断误差缓冲或累积状态，不重训 | 是；但没有图 |
+| 视频 CNN / ViT | CBinfer、Skip-Conv、[DeltaCNN（CVPR 2022）](https://arxiv.org/abs/2203.03996)、EvNets（ECCV 2022）、Eventful Transformers（ICCV 2023） | 逐层阈值 + 截断误差缓冲或累积状态；多数不需重训（Skip-Conv 的门要训练） | 是；但没有图 |
 | 事件相机图 | AEGNN、DAGr、EvGNN（IEEE TCASAI 2025） | 只更新 k 跳子图；有向图加 max 池化截断传播 | 否，精确 |
 | 大图系统 | [InkStream](https://arxiv.org/abs/2309.11071)、Ripple / [RIPPLE++](https://arxiv.org/abs/2601.12347)、NeutronRT | 精确增量；InkStream 发现 max/min 聚合下理论受影响的节点里真正变化的很少 | 否，精确 |
 | 大图近似 | InstantGNN（KDD 2022）、Reforge（IPDPS 2026） | 线性传播里的残差阈值；按预算选择性重算 | 是；但不是多层非线性消息传递 |
-| 骨架流式 | CoST-GCN（Pattern Recognition 2023） | ST-GCN 改成逐帧连续推理，复用时间维缓存 | 否；不是脉冲网络 |
+| 骨架流式 | CoST-GCN（Pattern Recognition 2023） | ST-GCN 改成逐帧连续推理，复用时间维缓存 | 是：去掉时间卷积补零，直接搬权重在 NTU-60 X-View 掉 0.3 个点；不是脉冲网络 |
 
 **判断**：视频那一支有阈值没有图，图那一支有图没有阈值。InkStream、DAGr 的结果提示 max 聚合本身就会大幅抑制扩散，这对 ViG、DGCNN 是有利信号，但还没有人在这类模型上测过。
 
@@ -134,10 +137,11 @@
 | --- | --- | --- |
 | Horowitz（ISSCC 2014，Fig. 1.1.9） | 常用的 0.9 pJ / 4.6 pJ 来自 45nm 32 位浮点；同表 INT8 乘加只有 0.23 pJ，读 SRAM 要 10～100 pJ | 只拿浮点算术比，会系统性高估脉冲网络的优势 |
 | Davidson & Furber（2021）、Lemaire 等（2022）、Dampfhoffer 等（2023）、Ottati 等（2023） | 计入访存和硬件开销后，静态输入下多时间步脉冲网络通常输给 INT8 加速器 | 静态图像图上不宜主打省电 |
-| [Yan 等（IEEE TCAD 2026）](https://arxiv.org/abs/2409.08290) | T 步率编码脉冲网络与 $\lceil\log_2(T+1)\rceil$ 位量化网络表达能力等价；T=5 时发放率要低于约 5.7% 才划算 | 图上照此做成对比较，是 M4 的骨架 |
-| TopGQ（DAC 2026） | 固定图上的免训练量化：Reddit 上 GCN 的 INT4 为 93.05%，朴素 INT4 只有 3.79%（Table 6） | 量化基线不能只放朴素量化；动态图上的强基线待找 |
-| Loihi 2、SENECA、SpiNNaker 2 | 原生支持分级脉冲；SENECA 实测 16 位分级脉冲比二值只多耗约 6% 电 | 多阈值差分脉冲在硬件上站得住，不必为纯二值把 T 拉长 |
-| ETHEREAL（arXiv 2608.17787）、EvGNN | 事件图芯片：25.6 µs/事件（ETHEREAL），跑 4/8 位量化图网络 | 有硬件需求，但还没有免训练差分脉冲的方案 |
+| Bhattacharjee 等（ICASSP 2024） | 28nm 数字加速器上，按“运算数 × 时间步 × 稀疏度”公式估算会大幅高估：某模型公式称省电 80 倍，实测只有 4.9 倍（Table II） | 能耗不能只按公式估，至少要用硬件模型 |
+| [Yan 等（IEEE TCAD 2026）](https://arxiv.org/abs/2409.08290) | T 步率编码脉冲网络与 $\lceil\log_2(T+1)\rceil$ 位量化网络表达能力等价；在 22nm、4 位权重、扇入 4096、量化网络激活零值比例 0.8 的条件下，T=5 时发放率要低于约 5.7% 才划算（Fig. 5） | 图上照此做成对比较，是 M4 的骨架 |
+| TopGQ（DAC 2026）；EvGNN（IEEE TCASAI 2025） | 固定图上的免训练量化：Reddit 上 GCN 的 INT4 为 93.05%，朴素 INT4 只有 3.79%（Table 6）。EvGNN 对含 max 聚合的 PointNetConv 做 INT8 训练后量化，只掉 0.1 个点 | 量化对手很强；动态图上的强基线待找 |
+| Loihi 2、SENECA、SpiNNaker 2 | 原生支持分级脉冲；SENECA 的单核 RTL 仿真显示，16 位分级脉冲改成二值只省约 6.1% 的电 | 多阈值差分脉冲在硬件上站得住，不必为纯二值把 T 拉长 |
+| ETHEREAL（arXiv 2608.17787）、EvGNN | 事件图芯片与 FPGA：25.6 µs/事件（ETHEREAL），跑 4/8 位量化图网络 | 有硬件需求，但还没有免训练差分脉冲的方案 |
 
 ## 难点—解法树
 
@@ -146,11 +150,11 @@
 | 低时间步下误差大 | 量化激活重训、逐层校准、差分编码加多阈值 | QCFS、SNN Calibration、DCGS | 小：DCGS 可用，但要自己补图算子 |
 | 负值 | 正负对称阈值、极性多脉冲 | DCGS、PMSM | 小（单独看） |
 | 注意力、门控等非线性 | 浮点补偿，或长时间步纯脉冲逼近 | SpikeZIP-TF、ECMT、DCGS、STA、MBE | 中：可变邻域 Softmax、边门控无方案 |
-| 动态拓扑：逐层按特征选邻居 | 无 | — | 大。可借的分析工具：任意节点误差不超过 ε 时，第 k 与第 k+1 近邻的距离间隔大于 4ε 就不会翻转（Q9；推导见 Notion 第 10 章）；近似检索里“沿原方向的幅值误差更伤排序”（ScaNN） |
+| 动态拓扑：逐层按特征选邻居 | 无 | — | 大。可借的分析工具：任意节点误差不超过 ε 时，第 k 与第 k+1 近邻的距离间隔大于 4ε 就不会翻转（Q9；推导见 Notion 第 10 章）；近似检索的经验：沿原方向的幅值误差更伤排序（ScaNN），查询侧约 4 位就够、1 位骤降（RaBitQ）；邻域稳定度指标 point-NSM 可预判哪层易翻转（Vecchiato & Bruch 2026） |
 | 有符号差值上的 max 聚合 | 池化场景：换平均池化、侧抑制电路、层序交换 | QCFS、LIPooling、Bu 等 | 中到大：前提都不满足。可借的是两条思路：对前缀累积的连续值用比较器取最大（Bu 等），以及“选胜者与取数值分开”来消除 max 的系统性高估（k 个独立 U[−ε,ε] 误差取 max，期望高估 $\frac{k-1}{k+1}\varepsilon$，k=9 时 0.8ε；Q10） |
 | 流式输入的时间冗余 | 视频上逐层阈值 + 缓冲；图上精确增量 | DeltaCNN、EvNets、InkStream、DAGr | 中：两者没结合过；阈值还会扰动 kNN 和 max 胜者 |
 | 能耗比较是否公平 | 与等价量化网络成对比较 | Yan 等、Ottati 等 | 中：图上未见；要计入建图、比较器、不规则访存 |
-| 硬件上的真实收益 | 事件图芯片、分级脉冲芯片 | ETHEREAL、EvGNN、Loihi 2、SENECA | 中：芯片跑的不是脉冲网络 |
+| 硬件上的真实收益 | 事件图芯片；分级脉冲类脑芯片 | ETHEREAL、EvGNN；Loihi 2、SENECA | 中：事件图芯片跑的是量化图网络，不是脉冲网络；类脑芯片支持分级脉冲，但检索范围内未见视觉图转换后的部署 |
 
 ## 按四种情况判断选题
 
@@ -236,6 +240,7 @@
   - 每标量累计事件数；
   - 教师激活的非零比例；
   - 比较器次数与浮点补偿次数（单列，不并入加法）。
+  - 能耗换算用硬件模型（计入访存），不只按每次运算的能耗相乘。
 - **ST-GCN 额外测**：相邻帧各层激活差分的非零比例。
 
 ### 定位原因的干预
@@ -284,11 +289,12 @@
 - ETHEREAL 的会议归属。
 - AEGNN 的计算量数字，两个版本冲突，引用时注明版本。
 - v1 第二轮检索里关于 MSG 相关工作一节的转述没有逐句核对，v2 已不再引用。
+- `literature/audit-of-claude-v1.md` 第 24 行把 Yan 等的评测模型写成“CNN、ViT、GPT-2”，原文实为 VGG、ResNet、RepVGG、BERT（GLUE）、Spiking Llama-2（Gemini 在 PR #6 核查时指出）。该文件不归 Claude 改，在此登记。
 
 **下一步：**
 
 - [ ] 团队确认上面的判据阈值，并写进实验仓库。
 - [ ] 联系 DCGS 作者问代码许可；同时评估按论文公式自行实现图算子的工作量。
 - [ ] 查动态图（或 ViT 类）上的免训练量化基线，补进对照。
-- [ ] 先跑三个最便宜的教师：GCN 超像素锚点、MobileViG、ViG-Ti，验证 H1、H1b。
+- [ ] 先跑四个最便宜的教师：GCN 超像素锚点、MobileViGv2、MobileViG、ViG-Ti，验证 H1、H1b。
 - [ ] 把 GatedGCN 已有实验的配置和结果整理进 ZtL-sysu/gnn2snn，让 M0 可复查。

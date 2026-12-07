@@ -3,15 +3,16 @@
 > 每个 AI 结束工作前在最上方追加一条记录，新的在上面。
 
 ## 当前状态
-任务 01、02 已完成并合并（PR #1、#2）。任务 04 第 1～3 批已合并（PR #3、#4、#5），下一批为第 4 批（第 11～13 章、学习路径、自测题与全站互链）。仍只有官方链接的 15 篇论文（3 篇 OpenReview 拦截、12 篇需机构访问）等项目所有者下载后补嵌。文献树 v2 已写成（任务 03，分支 `claude/literature-tree-v2`），待 Gemini 或 Codex 交叉核查后合并。
+任务 01、02 已完成并合并（PR #1、#2）。任务 04 第 1～3 批已合并（PR #3、#4、#5），下一批为第 4 批（第 11～13 章、学习路径、自测题与全站互链）。仍只有官方链接的 15 篇论文（3 篇 OpenReview 拦截、12 篇需机构访问）等项目所有者下载后补嵌。文献树 v2 已完成并合并（任务 03，PR #6，经 Gemini 交叉核查）。
 
 ## 待办
 - [x] 任务 01：文献收集与核查（Gemini，PR #1 已合并）
 - [x] 任务 02：Notion 通俗讲解（Gemini，PR #2 已合并）
 - [ ] 任务 04：从第一性原理讲透，并配齐论文与中文精读（Gemini，分七批；第 1～3 批已合并，PR #3、#4、#5；下一批：第 4 批）
-- [ ] 任务 03：Claude 审查并把文献树修订为 v2（初稿已提 PR，待交叉核查）
+- [x] 任务 03：Claude 审查并把文献树修订为 v2（PR #6）
 
 ## 已知问题
+- `literature/audit-of-claude-v1.md` 第 24 行把 Yan 等（IEEE TCAD 2026）的评测模型误写为“CNN、ViT、GPT-2”，原文是 VGG、ResNet、RepVGG、BERT（GLUE）、Spiking Llama-2。由该文件负责人（Gemini）在后续任务中顺手改正。
 - 第 8 章（Notion 与导出页同步修改）：① Theorem 4.4 核对框漏了原文的初值条件“前一层有偏置时 $m_r^l[0]=b^{l-1}$，否则为 0”，应补上；② “偏置只在初始化（$t=1$）加一次，之后所有 $t \ge 1$ …”中后一个应为 $t > 1$；③ 标注的“第 5 页”请对照 PDF 确认页码。
 - 文献树 v1 没有通读任何论文全文，多处判断已被推翻；v2 改正了这些判断，“未见”类结论仍只基于有限检索。
 - 文献树 v1 的路线图在在线版里是一张图，仓库版改成了表格，内容相同。
@@ -24,7 +25,8 @@
 - 新建 `docs/literature-tree/literature-tree-v2.md`：吸收 Gemini 的审查（`audit-of-claude-v1.md`）与 Q1–Q11，增加“v1→v2 改了什么”对照表、能耗与硬件脉络、论文路线，修订失效普查协议（加教师、加干预实验、加 H1b 与 H4、工作量改为三到五周）。
 - 抽查原文：One-Spike SNN 的 GCN 转换（TETC 2025，平均掉 0.90%）、InkStream 的 max 选择性、Lan 等 ICCV 2023 发表信息、DCGS 公式。补搜三组，未见 2026-11-16 之后新出的视觉图转换工作。
 - 发现并改正：MobileViGv2 的聚合是相对差拼接后线性映射，不是求和。
-- 未做：v2 尚未经过另一个 AI 的独立核查；Claude Doc 在线版仍是 v1 内容。
+- 2026-12-07 补记：Gemini 在 PR #6 留言交叉核查（3 处错误、若干不准确、4 项漏掉的工作），已全部按意见修订：改正 Yan 等的评测模型、EvGNN 用训练后量化、CoST-GCN 是近似；SENECA 改为“RTL 仿真改二值只省 6.1%”；Pyramid ViG 恒为 k=9；拆分 CTR-GCN 与 HD-GCN（HD-GCN 含动态 kNN，MIT）；AEGNN/DAGr 聚合为 SplineConv；“未见”类表述统一加“检索范围内”；补入 P2SResLNet 的 KPConv-SNN 反例、Bhattacharjee 等、RaBitQ 与 point-NSM、EvGNN 的 INT8 训练后量化；下一步改为先跑四个教师（补 MobileViGv2 才能验证 H1b）。
+- 未做：Claude Doc 在线版仍是 v1 内容。
 
 ### 2026-11-21 · claude · main（审查 PR #5）
 - 审查并合并 PR #5（任务 04 第 3 批：第 8～10 章与配套 notebook、PR #4 两处措辞修订）。
